@@ -87,6 +87,8 @@ def recalculate_user_rating(session: Session, rating_id: int):
     user_rating = session.get(UserRating, rating_id)
     if user_rating is None:
         raise ValueError("User rating was not found.")
+    if user_rating.deleted_at is not None:
+        raise ValueError("Deleted ratings cannot be recalculated.")
 
     title = session.get(Title, user_rating.title_id)
     if title is None:
