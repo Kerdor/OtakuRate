@@ -92,7 +92,10 @@ def user_profile(user_id: int, session: Session = Depends(get_session), viewer: 
     if can_view_section(session, viewer.id, target, "ratings"):
         ratings = session.execute(
             select(UserRating, Title).join(Title, Title.id == UserRating.title_id)
-            .where(UserRating.user_id == target.id).order_by(Title.title)
+            .where(
+                UserRating.user_id == target.id,
+                UserRating.deleted_at.is_(None),
+            ).order_by(Title.title)
         ).all()
         result["ratings"] = [
             {"title_id": title.id, "title": title.title, "media_type": title.media_type.value, "overall_rating": rating.overall_rating}
