@@ -56,7 +56,8 @@ def filter_library(
         .outerjoin(
             UserRating,
             (UserRating.user_id == user_id)
-            & (UserRating.title_id == LibraryEntry.title_id),
+            & (UserRating.title_id == LibraryEntry.title_id)
+            & (UserRating.deleted_at.is_(None)),
         )
         .where(LibraryEntry.user_id == user_id)
     )
