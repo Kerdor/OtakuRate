@@ -84,8 +84,6 @@ def profile_weights(session: Session, profile: RatingProfile) -> dict[str, float
 
 def recalculate_user_rating(session: Session, rating_id: int):
     from ..models import Title, UserRating
-    from ..rating import calculate_rating
-
     user_rating = session.get(UserRating, rating_id)
     if user_rating is None:
         raise ValueError("User rating was not found.")
