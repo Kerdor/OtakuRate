@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
 from ...database import SessionLocal
-from ...models import LibraryEntry, Title, UserRating
+from ...models import LibraryEntry, RatingHistory, Title, UserRating
 from ..api.dependencies import get_current_user
 from ...rating import ANIME_CRITERIA, CRITERION_INFO, MANGA_CRITERIA
 from ...services.profile import get_rating_settings
@@ -40,6 +40,16 @@ async def rate(request: Request):
         user = get_current_user(request, session)
         user_id = user.id
         rating_settings = get_rating_settings(session, user_id)
+        title_id_value = request.query_params.get("title_id")
+        existing_rating = None
+        if title_id_value and title_id_value.isdigit():
+            existing_rating = session.scalar(
+                select(UserRating).where(
+                    UserRating.user_id == user_id,
+                    UserRating.title_id == int(title_id_value),
+                    UserRating.deleted_at.is_(None),
+                )
+            )
     media_type = request.query_params.get("type", "anime")
     if media_type not in {"anime", "manga"}:
         media_type = "anime"
@@ -48,6 +58,9 @@ async def rate(request: Request):
     rating_data = {
         "media_type": media_type,
         "title": title[:255],
+        "rating_id": existing_rating.id if existing_rating else None,
+        "current_values": existing_rating.criteria_values if existing_rating else {},
+        "review": existing_rating.review if existing_rating else "",
         "criteria": {
             criterion.value: {
                 "name": CRITERION_INFO[criterion].name,
@@ -76,11 +89,22 @@ async def title_card(request: Request, title_id: int):
         rating = None
         entry = None
         if user_id is not None:
-            rating = session.scalar(select(UserRating).where(UserRating.user_id == user_id, UserRating.title_id == title.id))
+            rating = session.scalar(select(UserRating).where(
+                UserRating.user_id == user_id,
+                UserRating.title_id == title.id,
+                UserRating.deleted_at.is_(None),
+            ))
             entry = session.scalar(select(LibraryEntry).where(LibraryEntry.user_id == user_id, LibraryEntry.title_id == title.id))
+        history = []
+        if rating is not None:
+            history = list(session.scalars(
+                select(RatingHistory)
+                .where(RatingHistory.user_rating_id == rating.id)
+                .order_by(RatingHistory.created_at.desc(), RatingHistory.id.desc())
+            ))
 
         return templates.TemplateResponse(
             request=request,
             name="title.html",
-            context={"title": title, "rating": rating, "entry": entry, "user_id": user_id, "criterion_names": {criterion.value: CRITERION_INFO[criterion].name for criterion in (ANIME_CRITERIA if title.media_type.value == "anime" else MANGA_CRITERIA)}},
+            context={"title": title, "rating": rating, "rating_history": history, "entry": entry, "user_id": user_id, "criterion_names": {criterion.value: CRITERION_INFO[criterion].name for criterion in (ANIME_CRITERIA if title.media_type.value == "anime" else MANGA_CRITERIA)}},
         )
