@@ -89,17 +89,19 @@ async def title_card(request: Request, title_id: int):
         rating = None
         entry = None
         if user_id is not None:
-            rating = session.scalar(select(UserRating).where(
+            rating_record = session.scalar(select(UserRating).where(
                 UserRating.user_id == user_id,
                 UserRating.title_id == title.id,
-                UserRating.deleted_at.is_(None),
             ))
+            rating = rating_record if rating_record is not None and rating_record.deleted_at is None else None
             entry = session.scalar(select(LibraryEntry).where(LibraryEntry.user_id == user_id, LibraryEntry.title_id == title.id))
+        else:
+            rating_record = None
         history = []
-        if rating is not None:
+        if rating_record is not None:
             history = list(session.scalars(
                 select(RatingHistory)
-                .where(RatingHistory.user_rating_id == rating.id)
+                .where(RatingHistory.user_rating_id == rating_record.id)
                 .order_by(RatingHistory.created_at.desc(), RatingHistory.id.desc())
             ))
 
