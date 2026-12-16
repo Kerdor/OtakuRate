@@ -41,7 +41,7 @@ async def rate(request: Request):
         user_id = user.id
         rating_settings = get_rating_settings(session, user_id)
         title_id_value = request.query_params.get("title_id")
-        existing_rating = None
+        existing_rating_data = {"id": None, "criteria_values": {}, "review": ""}
         if title_id_value and title_id_value.isdigit():
             existing_rating = session.scalar(
                 select(UserRating).where(
@@ -50,6 +50,12 @@ async def rate(request: Request):
                     UserRating.deleted_at.is_(None),
                 )
             )
+            if existing_rating is not None:
+                existing_rating_data = {
+                    "id": existing_rating.id,
+                    "criteria_values": dict(existing_rating.criteria_values or {}),
+                    "review": existing_rating.review or "",
+                }
     media_type = request.query_params.get("type", "anime")
     if media_type not in {"anime", "manga"}:
         media_type = "anime"
@@ -58,9 +64,9 @@ async def rate(request: Request):
     rating_data = {
         "media_type": media_type,
         "title": title[:255],
-        "rating_id": existing_rating.id if existing_rating else None,
-        "current_values": existing_rating.criteria_values if existing_rating else {},
-        "review": existing_rating.review if existing_rating else "",
+        "rating_id": existing_rating_data["id"],
+        "current_values": existing_rating_data["criteria_values"],
+        "review": existing_rating_data["review"],
         "criteria": {
             criterion.value: {
                 "name": CRITERION_INFO[criterion].name,
