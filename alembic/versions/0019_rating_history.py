@@ -10,25 +10,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "user_ratings",
-        sa.Column("rating_profile_id", sa.Integer(), nullable=True),
-    )
-    op.add_column(
-        "user_ratings",
-        sa.Column("review", sa.Text(), nullable=True),
-    )
-    op.add_column(
-        "user_ratings",
-        sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.create_foreign_key(
-        "fk_user_ratings_rating_profile_id",
-        "user_ratings",
-        "rating_profiles",
-        ["rating_profile_id"],
-        ["id"],
-    )
+    with op.batch_alter_table("user_ratings") as batch_op:
+        batch_op.add_column(sa.Column("rating_profile_id", sa.Integer(), nullable=True))
+        batch_op.add_column(sa.Column("review", sa.Text(), nullable=True))
+        batch_op.add_column(sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True))
+        batch_op.create_foreign_key(
+            "fk_user_ratings_rating_profile_id",
+            "rating_profiles",
+            ["rating_profile_id"],
+            ["id"],
+        )
 
     op.create_table(
         "rating_history",
@@ -49,7 +40,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("ix_rating_history_user_rating_id", table_name="rating_history")
     op.drop_table("rating_history")
-    op.drop_constraint("fk_user_ratings_rating_profile_id", "user_ratings", type_="foreignkey")
-    op.drop_column("user_ratings", "deleted_at")
-    op.drop_column("user_ratings", "review")
-    op.drop_column("user_ratings", "rating_profile_id")
+    with op.batch_alter_table("user_ratings") as batch_op:
+        batch_op.drop_constraint("fk_user_ratings_rating_profile_id", type_="foreignkey")
+        batch_op.drop_column("deleted_at")
+        batch_op.drop_column("review")
+        batch_op.drop_column("rating_profile_id")
