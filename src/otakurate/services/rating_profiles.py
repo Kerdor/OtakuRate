@@ -120,6 +120,13 @@ def recalculate_user_rating(session: Session, rating_id: int):
     if set(criteria) != set(weights):
         raise ValueError("The rating does not contain all criteria required by the current profile.")
 
-    user_rating.overall_rating = calculate_rating(criteria, weights)
-    user_rating.rating_profile_version = profile.version
-    return user_rating
+    from .user_ratings import save_user_rating
+
+    return save_user_rating(
+        session,
+        user_id=user_rating.user_id,
+        title_id=user_rating.title_id,
+        criteria_values=criteria,
+        profile=profile,
+        review=user_rating.review,
+    )
