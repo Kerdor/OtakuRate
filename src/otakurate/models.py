@@ -340,6 +340,25 @@ class UserRating(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class RatingHistory(Base):
+    __tablename__ = "rating_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_rating_id: Mapped[int] = mapped_column(ForeignKey("user_ratings.id"), nullable=False, index=True)
+    overall_rating: Mapped[int] = mapped_column(nullable=False)
+    criteria_values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    review: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rating_profile_id: Mapped[int | None] = mapped_column(ForeignKey("rating_profiles.id"), nullable=True)
+    rating_profile_version: Mapped[int] = mapped_column(nullable=False)
+    profile_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
 class FriendRequestStatus(StrEnum):
     PENDING = "pending"
     ACCEPTED = "accepted"
