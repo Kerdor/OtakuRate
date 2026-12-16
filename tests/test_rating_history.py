@@ -1,3 +1,5 @@
+from sqlalchemy import select
+
 from otakurate.database import SessionLocal
 from otakurate.domain.enums import MediaType
 from otakurate.models import (
