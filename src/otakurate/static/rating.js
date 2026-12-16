@@ -33,12 +33,12 @@ function render() {
         card.innerHTML = `
             <div class="criterion-top">
                 <div><h2>${criterion.name}</h2><p>${criterion.description}</p></div>
-                <strong class="criterion-value" id="value-${key}">5</strong>
+                <strong class="criterion-value" id="value-${key}">${values[key]}</strong>
             </div>
             <input id="criterion-${key}" type="checkbox" checked hidden>
             <input class="rating-slider" data-key="${key}" type="range" min="1" max="10" step="1" value="${values[key]}" aria-label="${criterion.name}">
             <div class="slider-scale"><span>1</span><span>10</span></div>
-            <p class="score-description" id="score-${key}">${criterion.scores[4]}</p>
+            <p class="score-description" id="score-${key}">${criterion.scores[values[key] - 1]}</p>
             <div class="criterion-meta">Вес: ${criterion.weight.toFixed(1)} · Влияние: <span id="impact-${key}">0.0</span></div>
         `;
         list.appendChild(card);
@@ -66,7 +66,7 @@ function calculateImpact(changedKey) {
 
 saveDraft.addEventListener('click', async () => {
     if (!userId || !titleId) {
-        localStorage.setItem(`otakurate-rating-\${data.media_type}-\${data.title}`, JSON.stringify(values));
+        localStorage.setItem(`otakurate-rating-${data.media_type}-${data.title}`, JSON.stringify(values));
         saveStatus.textContent = 'Черновик сохранён в браузере';
         return;
     }
@@ -86,7 +86,7 @@ saveDraft.addEventListener('click', async () => {
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.detail || 'Не удалось сохранить оценку');
-        saveStatus.textContent = `Сохранено: итоговая оценка \${result.overall_rating}`;
+        saveStatus.textContent = `Сохранено: итоговая оценка ${result.overall_rating}`;
     } catch (error) {
         saveStatus.textContent = error.message;
     } finally {
