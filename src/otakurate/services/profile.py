@@ -8,7 +8,10 @@ from .rating_profiles import create_rating_profile_version
 
 
 def get_profile_summary(session: Session, user_id: int) -> dict:
-    rating_count = session.scalar(select(func.count(UserRating.id)).where(UserRating.user_id == user_id)) or 0
+    rating_count = session.scalar(select(func.count(UserRating.id)).where(
+        UserRating.user_id == user_id,
+        UserRating.deleted_at.is_(None),
+    )) or 0
     library_count = session.scalar(select(func.count(LibraryEntry.id)).where(LibraryEntry.user_id == user_id)) or 0
     average = session.scalar(select(func.avg(UserRating.overall_rating)).where(UserRating.user_id == user_id))
     timeline_rows = session.execute(
@@ -39,7 +42,10 @@ def get_profile_summary(session: Session, user_id: int) -> dict:
 
     rating_rows = session.execute(
         select(UserRating.overall_rating, func.count(UserRating.id))
-        .where(UserRating.user_id == user_id)
+        .where(
+            UserRating.user_id == user_id,
+            UserRating.deleted_at.is_(None),
+        )
         .group_by(UserRating.overall_rating)
     )
     rating_counts = {rating: count for rating, count in rating_rows}
