@@ -176,3 +176,63 @@ def test_history_is_scoped_to_rating_owner():
             pass
         else:
             raise AssertionError("A different user must not read this rating history")
+
+
+def test_profile_version_change_creates_history_snapshot():
+    with SessionLocal() as session:
+        user, title, profile = _rating_fixture(session)
+        rating = save_user_rating(
+            session,
+            user_id=user.id,
+            title_id=title.id,
+            criteria_values={"story": 8, "characters": 9},
+            profile=profile,
+        )
+
+        next_profile = RatingProfile(
+            user_id=user.id,
+            media_type=MediaType.ANIME,
+            profile_key="test",
+            name="Updated profile",
+            version=2,
+            is_default=False,
+        )
+        session.add(next_profile)
+        session.flush()
+        criterion_rows = session.scalars(
+            select(RatingCriterion).where(RatingCriterion.key.in_(["story", "characters"]))
+        ).all()
+        criterion_ids = {row.key: row.id for row in criterion_rows}
+        session.add_all([
+            RatingProfileCriterion(
+                profile_id=next_profile.id,
+                criterion_id=criterion_ids["story"],
+                weight=3,
+                order_index=0,
+                enabled=True,
+            ),
+            RatingProfileCriterion(
+                profile_id=next_profile.id,
+                criterion_id=criterion_ids["characters"],
+                weight=1,
+                order_index=1,
+                enabled=True,
+            ),
+        ])
+        session.flush()
+
+        save_user_rating(
+            session,
+            user_id=user.id,
+            title_id=title.id,
+            criteria_values={"story": 8, "characters": 9},
+            profile=next_profile,
+        )
+        history = get_user_rating_history(
+            session,
+            user_id=user.id,
+            rating_id=rating.id,
+        )
+        assert [item.event_type for item in reversed(history)] == ["created", "updated"]
+        assert history[0].profile_snapshot["name"] == "Updated profile"
+        assert history[0].profile_snapshot["version"] == 2
