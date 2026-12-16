@@ -53,9 +53,18 @@
                         <strong class="own-rating-score">{{ rating.overall_rating }}/10</strong>
                         <p class="muted">Оценка сохранена по версии профиля {{ rating.rating_profile_version }}.</p>
                         <a class="button-link" href="/rate?type={{ title.media_type.value }}&title={{ title.title|urlencode }}&title_id={{ title.id }}&user_id={{ user_id }}">Изменить оценку</a>
+                        <button id="rating-delete" type="button" data-rating-id="{{ rating.id }}">Удалить оценку</button>
+                        <p id="rating-delete-status" class="muted" aria-live="polite"></p>
                     </section>
                 {% else %}
                     <a class="button-link" href="/rate?type={{ title.media_type.value }}&title={{ title.title|urlencode }}&title_id={{ title.id }}{% if user_id %}&user_id={{ user_id }}{% endif %}">Оценить</a>
+                {% endif %}
+
+                {% if rating and rating.review %}
+                    <section class="own-review">
+                        <h2>Отзыв</h2>
+                        <p>{{ rating.review }}</p>
+                    </section>
                 {% endif %}
 
                 {% if rating %}
@@ -66,6 +75,34 @@
                                 <div><dt>{{ criterion_names.get(key, key) }}</dt><dd>{{ value }}/10</dd></div>
                             {% endfor %}
                         </dl>
+                    </section>
+                {% endif %}
+
+                {% if rating_history %}
+                    <section class="rating-history">
+                        <h2>История оценок</h2>
+                        <ol>
+                            {% for item in rating_history %}
+                                <li>
+                                    <p><strong>
+                                        {% if item.event_type == "created" %}Оценка создана
+                                        {% elif item.event_type == "updated" %}Оценка изменена
+                                        {% elif item.event_type == "deleted" %}Оценка удалена
+                                        {% elif item.event_type == "restored" %}Оценка восстановлена
+                                        {% else %}Изменение{% endif %}
+                                    </strong> · {{ item.created_at.strftime("%d.%m.%Y %H:%M") }}</p>
+                                    <p>{{ item.overall_rating }}/10 · профиль «{{ item.profile_snapshot.get("name", "Неизвестный") }}», версия {{ item.rating_profile_version }}</p>
+                                    <dl class="criteria-values">
+                                        {% for criterion in item.profile_snapshot.get("criteria", []) %}
+                                            {% if criterion.key in item.criteria_values %}
+                                                <div><dt>{{ criterion.name }}</dt><dd>{{ item.criteria_values[criterion.key] }}/10</dd></div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </dl>
+                                    {% if item.review %}<p>{{ item.review }}</p>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ol>
                     </section>
                 {% endif %}
 
@@ -88,6 +125,28 @@
             </div>
         </article>
     </main>
-{% if user_id %}<script>window.TITLE_DATA = {{ {"id": title.id, "media_type": title.media_type.value, "user_id": user_id}|tojson }};</script><script src="/static/title-card.js"></script>{% endif %}
+{% if user_id %}
+<script>window.TITLE_DATA = {{ {"id": title.id, "media_type": title.media_type.value, "user_id": user_id}|tojson }};</script>
+<script src="/static/title-card.js"></script>
+{% if rating %}
+<script>
+document.querySelector('#rating-delete')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (!window.confirm('Удалить оценку? История изменений сохранится.')) return;
+    button.disabled = true;
+    const status = document.querySelector('#rating-delete-status');
+    try {
+        const response = await fetch('/ratings/' + button.dataset.ratingId, {method: 'DELETE'});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || 'Не удалось удалить оценку');
+        window.location.reload();
+    } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+    }
+});
+</script>
+{% endif %}
+{% endif %}
 </body>
 </html>

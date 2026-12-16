@@ -15,7 +15,7 @@ from ...services.external_titles import ensure_external_source, link_external_ti
 from ...services.library_entries import add_to_list, get_entry, get_user_lists, update_entry
 from ...services.title_search import search_titles
 from ...services.titles import create_title
-from ...services.user_ratings import save_user_rating
+from ...services.user_ratings import delete_user_rating, get_user_rating_history, save_user_rating
 
 router = APIRouter(prefix="/ratings", tags=["ratings"])
 title_search_router = APIRouter(tags=["titles"])
@@ -31,6 +31,7 @@ class RatingPayload(BaseModel):
     title_id: int
     media_type: MediaType
     criteria_values: dict[str, int] = Field(min_length=1)
+    review: str | None = Field(default=None, max_length=10000)
 
 
 @router.put("", response_model=dict)
@@ -65,6 +66,7 @@ def upsert_rating(payload: RatingPayload, session: Session = Depends(get_session
             title_id=payload.title_id,
             criteria_values=payload.criteria_values,
             profile=profile,
+            review=payload.review,
         )
         session.commit()
     except ValueError as exc:
@@ -74,8 +76,55 @@ def upsert_rating(payload: RatingPayload, session: Session = Depends(get_session
         "id": rating.id,
         "overall_rating": rating.overall_rating,
         "criteria_values": rating.criteria_values,
+        "rating_profile_id": rating.rating_profile_id,
         "rating_profile_version": rating.rating_profile_version,
+        "review": rating.review,
     }
+
+
+@router.get("/{rating_id}/history", response_model=list[dict])
+def rating_history_endpoint(
+    rating_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        history = get_user_rating_history(
+            session,
+            user_id=current_user.id,
+            rating_id=rating_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return [
+        {
+            "id": item.id,
+            "event_type": item.event_type,
+            "overall_rating": item.overall_rating,
+            "criteria_values": item.criteria_values,
+            "review": item.review,
+            "rating_profile_id": item.rating_profile_id,
+            "rating_profile_version": item.rating_profile_version,
+            "profile_snapshot": item.profile_snapshot,
+            "created_at": item.created_at.isoformat(),
+        }
+        for item in history
+    ]
+
+
+@router.delete("/{rating_id}", response_model=dict)
+def delete_rating_endpoint(
+    rating_id: int,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        delete_user_rating(session, user_id=current_user.id, rating_id=rating_id)
+        session.commit()
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"deleted": True}
 
 
 @title_search_router.post("/titles", response_model=dict, status_code=201)

@@ -92,7 +92,10 @@ def user_profile(user_id: int, session: Session = Depends(get_session), viewer: 
     if can_view_section(session, viewer.id, target, "ratings"):
         ratings = session.execute(
             select(UserRating, Title).join(Title, Title.id == UserRating.title_id)
-            .where(UserRating.user_id == target.id).order_by(Title.title)
+            .where(
+                UserRating.user_id == target.id,
+                UserRating.deleted_at.is_(None),
+            ).order_by(Title.title)
         ).all()
         result["ratings"] = [
             {"title_id": title.id, "title": title.title, "media_type": title.media_type.value, "overall_rating": rating.overall_rating}
@@ -126,8 +129,8 @@ def compare_user(user_id: int, session: Session = Depends(get_session), viewer: 
         shared = [{"title_id": title.id, "title": title.title, "media_type": title.media_type.value, "my_list_id": own_ids[title.id], "friend_list_id": target_ids[title.id]} for title in titles]
     differences = None
     if own_ratings_allowed and target_ratings_allowed:
-        own_ratings = {row.title_id: row.overall_rating for row in session.scalars(select(UserRating).where(UserRating.user_id == viewer.id)).all()}
-        target_ratings = {row.title_id: row.overall_rating for row in session.scalars(select(UserRating).where(UserRating.user_id == target.id)).all()}
+        own_ratings = {row.title_id: row.overall_rating for row in session.scalars(select(UserRating).where(UserRating.user_id == viewer.id, UserRating.deleted_at.is_(None))).all()}
+        target_ratings = {row.title_id: row.overall_rating for row in session.scalars(select(UserRating).where(UserRating.user_id == target.id, UserRating.deleted_at.is_(None))).all()}
         common_rated = set(own_ratings) & set(target_ratings)
         titles = session.scalars(select(Title).where(Title.id.in_(common_rated)).order_by(Title.title)).all() if common_rated else []
         differences = [{"title_id": title.id, "title": title.title, "media_type": title.media_type.value, "my_rating": own_ratings[title.id], "friend_rating": target_ratings[title.id], "difference": own_ratings[title.id] - target_ratings[title.id]} for title in titles]

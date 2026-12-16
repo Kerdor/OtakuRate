@@ -84,11 +84,11 @@ def profile_weights(session: Session, profile: RatingProfile) -> dict[str, float
 
 def recalculate_user_rating(session: Session, rating_id: int):
     from ..models import Title, UserRating
-    from ..rating import calculate_rating
-
     user_rating = session.get(UserRating, rating_id)
     if user_rating is None:
         raise ValueError("User rating was not found.")
+    if user_rating.deleted_at is not None:
+        raise ValueError("Deleted ratings cannot be recalculated.")
 
     title = session.get(Title, user_rating.title_id)
     if title is None:
@@ -120,6 +120,13 @@ def recalculate_user_rating(session: Session, rating_id: int):
     if set(criteria) != set(weights):
         raise ValueError("The rating does not contain all criteria required by the current profile.")
 
-    user_rating.overall_rating = calculate_rating(criteria, weights)
-    user_rating.rating_profile_version = profile.version
-    return user_rating
+    from .user_ratings import save_user_rating
+
+    return save_user_rating(
+        session,
+        user_id=user_rating.user_id,
+        title_id=user_rating.title_id,
+        criteria_values=criteria,
+        profile=profile,
+        review=user_rating.review,
+    )
