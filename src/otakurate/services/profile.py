@@ -13,10 +13,17 @@ def get_profile_summary(session: Session, user_id: int) -> dict:
         UserRating.deleted_at.is_(None),
     )) or 0
     library_count = session.scalar(select(func.count(LibraryEntry.id)).where(LibraryEntry.user_id == user_id)) or 0
-    average = session.scalar(select(func.avg(UserRating.overall_rating)).where(UserRating.user_id == user_id))
+    average = session.scalar(select(func.avg(UserRating.overall_rating)).where(
+        UserRating.user_id == user_id,
+        UserRating.deleted_at.is_(None),
+    ))
     timeline_rows = session.execute(
         select(UserRating.created_at, UserRating.overall_rating)
-        .where(UserRating.user_id == user_id, UserRating.created_at.is_not(None))
+        .where(
+            UserRating.user_id == user_id,
+            UserRating.deleted_at.is_(None),
+            UserRating.created_at.is_not(None),
+        )
         .order_by(UserRating.created_at)
     )
     timeline_totals = {}
@@ -65,7 +72,10 @@ def get_profile_summary(session: Session, user_id: int) -> dict:
     criteria_rows = session.execute(
         select(UserRating.criteria_values, Title.media_type)
         .join(Title, Title.id == UserRating.title_id)
-        .where(UserRating.user_id == user_id)
+        .where(
+            UserRating.user_id == user_id,
+            UserRating.deleted_at.is_(None),
+        )
     )
     for values, media_type in criteria_rows:
         if media_type not in criteria_totals or not isinstance(values, dict):
@@ -98,7 +108,10 @@ def get_profile_summary(session: Session, user_id: int) -> dict:
     genre_rows = session.execute(
         select(Title.genres, UserRating.overall_rating)
         .join(UserRating, UserRating.title_id == Title.id)
-        .where(UserRating.user_id == user_id)
+        .where(
+            UserRating.user_id == user_id,
+            UserRating.deleted_at.is_(None),
+        )
     )
     for genres, rating in genre_rows:
         if not isinstance(genres, list):
@@ -129,8 +142,8 @@ def get_profile_summary(session: Session, user_id: int) -> dict:
         key=lambda item: (-item["average"], -item["count"], item["name"].casefold()),
     )[:10]
 
-    anime_count = session.scalar(select(func.count(UserRating.id)).join(Title, Title.id == UserRating.title_id).where(UserRating.user_id == user_id, Title.media_type == MediaType.ANIME)) or 0
-    manga_count = session.scalar(select(func.count(UserRating.id)).join(Title, Title.id == UserRating.title_id).where(UserRating.user_id == user_id, Title.media_type == MediaType.MANGA)) or 0
+    anime_count = session.scalar(select(func.count(UserRating.id)).join(Title, Title.id == UserRating.title_id).where(UserRating.user_id == user_id, UserRating.deleted_at.is_(None), Title.media_type == MediaType.ANIME)) or 0
+    manga_count = session.scalar(select(func.count(UserRating.id)).join(Title, Title.id == UserRating.title_id).where(UserRating.user_id == user_id, UserRating.deleted_at.is_(None), Title.media_type == MediaType.MANGA)) or 0
     return {
         "rating_count": rating_count,
         "library_count": library_count,
