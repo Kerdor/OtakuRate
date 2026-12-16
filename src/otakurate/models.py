@@ -333,6 +333,9 @@ class UserRating(Base):
     overall_rating: Mapped[int] = mapped_column(nullable=False)
     criteria_values: Mapped[dict] = mapped_column(JSON, default=dict)
     rating_profile_version: Mapped[int] = mapped_column(nullable=False, default=1)
+    rating_profile_id: Mapped[int | None] = mapped_column(ForeignKey("rating_profiles.id"), nullable=True)
+    review: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
