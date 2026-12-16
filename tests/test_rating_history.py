@@ -6,14 +6,19 @@ from otakurate.models import (
     RatingCriterion,
     RatingProfile,
     RatingProfileCriterion,
+    LibraryEntry,
     Title,
     User,
+    UserList,
+    UserRating,
 )
 from otakurate.services.user_ratings import (
     delete_user_rating,
     get_user_rating_history,
     save_user_rating,
 )
+from otakurate.services.library import LibraryFilters, filter_library
+from otakurate.services.profile import get_profile_summary
 
 
 def _rating_fixture(session):
@@ -238,3 +243,47 @@ def test_profile_version_change_creates_history_snapshot():
         assert [item.event_type for item in reversed(history)] == ["created", "updated"]
         assert history[0].profile_snapshot["name"] == "Updated profile"
         assert history[0].profile_snapshot["version"] == 2
+
+
+def test_soft_deleted_rating_is_excluded_from_statistics_and_library_filters():
+    with SessionLocal() as session:
+        user, title, profile = _rating_fixture(session)
+        user_list = UserList(
+            user_id=user.id,
+            media_type=MediaType.ANIME,
+            name="Watched",
+            system_key="watched",
+            is_system=True,
+        )
+        session.add(user_list)
+        session.flush()
+        session.add(LibraryEntry(
+            user_id=user.id,
+            title_id=title.id,
+            list_id=user_list.id,
+        ))
+        rating = save_user_rating(
+            session,
+            user_id=user.id,
+            title_id=title.id,
+            criteria_values={"story": 9, "characters": 9},
+            profile=profile,
+        )
+        session.flush()
+
+        assert get_profile_summary(session, user.id)["rating_count"] == 1
+        assert filter_library(
+            session,
+            user_id=user.id,
+            filters=LibraryFilters(min_rating=8),
+        )
+
+        delete_user_rating(session, user_id=user.id, rating_id=rating.id)
+
+        assert get_profile_summary(session, user.id)["rating_count"] == 0
+        assert get_profile_summary(session, user.id)["average_rating"] is None
+        assert filter_library(
+            session,
+            user_id=user.id,
+            filters=LibraryFilters(min_rating=8),
+        ) == []
