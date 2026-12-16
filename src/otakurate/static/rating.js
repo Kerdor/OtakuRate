@@ -66,7 +66,7 @@ function calculateImpact(changedKey) {
 
 saveDraft.addEventListener('click', async () => {
     if (!userId || !titleId) {
-        localStorage.setItem(`otakurate-rating-${data.media_type}-${data.title}`, JSON.stringify(values));
+        localStorage.setItem(`otakurate-rating-${data.media_type}-${data.title}`, JSON.stringify({values, review: reviewField.value}));
         saveStatus.textContent = 'Черновик сохранён в браузере';
         return;
     }
