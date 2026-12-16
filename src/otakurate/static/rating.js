@@ -73,7 +73,7 @@ saveDraft.addEventListener('click', async () => {
     saveDraft.disabled = true;
     saveStatus.textContent = 'Сохранение...';
     try {
-        const response = await fetch('/api/ratings', {
+        const response = await fetch('/ratings', {
             method: 'PUT',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
